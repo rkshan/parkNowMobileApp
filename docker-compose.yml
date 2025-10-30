@@ -1,0 +1,56 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: parknow-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: parknow
+      MYSQL_USER: parknow_user
+      MYSQL_PASSWORD: parknow_pass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./server/database/schema.sql:/docker-entrypoint-initdb.d/1-schema.sql
+      - ./server/database/seed.sql:/docker-entrypoint-initdb.d/2-seed.sql
+    networks:
+      - parknow-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: parknow-server
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: parknow_user
+      DB_PASSWORD: parknow_pass
+      DB_NAME: parknow
+      JWT_SECRET: ${JWT_SECRET:-your-super-secret-jwt-key-change-this-in-production}
+      PORT: 3000
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - parknow-network
+    volumes:
+      - ./server/uploads:/app/uploads
+
+volumes:
+  mysql_data:
+
+networks:
+  parknow-network:
+    driver: bridge
