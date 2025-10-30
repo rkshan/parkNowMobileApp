@@ -65,17 +65,9 @@ export const MapScreen: React.FC = () => {
   const loadSpots = async () => {
     try {
       setLoading(true);
-      console.log('🔍 Requesting spots for region:', {
-        lat: region.latitude,
-        lng: region.longitude,
-        radius_km: 500
-      });
-      
-      const response = await spotsAPI.getSpots({
-        lat: region.latitude,
-        lng: region.longitude,
-        radius_km: 500,
-      });
+      console.log('🔍 Requesting all spots from database');
+
+      const response = await spotsAPI.getSpots();
 
       console.log('📡 API Response:', JSON.stringify(response, null, 2));
       console.log('📊 Response data length:', response.data?.length);
@@ -93,12 +85,17 @@ export const MapScreen: React.FC = () => {
         setSpots(normalizedSpots);
       } else {
         console.log('❌ Response not successful or no data:', response);
+        setSpots([]); // Set empty array if no data
       }
     } catch (error: any) {
       console.error('❌ Load spots error:', error);
       console.error('Error response:', error.response?.data);
       console.error('Error status:', error.response?.status);
-      Alert.alert('Error', error.response?.data?.message || 'Failed to load parking spots');
+      // Don't show alert for network errors during initial load
+      if (error.response?.status !== 401) {
+        console.warn('Failed to load parking spots - will retry on refresh');
+      }
+      setSpots([]); // Set empty array on error
     } finally {
       setLoading(false);
     }
@@ -182,27 +179,16 @@ export const MapScreen: React.FC = () => {
         provider={PROVIDER_GOOGLE}
         style={styles.map}
         initialRegion={region}
-        region={region}
         onRegionChangeComplete={handleRegionChangeComplete}
         showsUserLocation
         showsMyLocationButton
         showsCompass
-        loadingEnabled
+        loadingEnabled={false}
+        mapType="standard"
       >
-        {/* Test marker at Galle Face */}
-        <Marker
-          coordinate={{
-            latitude: 6.9271,
-            longitude: 79.8470,
-          }}
-          title="Test Marker"
-          description="Testing marker visibility"
-          pinColor="red"
-        />
-        
-        {spots.map((spot) => (
+        {!loading && spots.length > 0 && spots.map((spot) => (
           <Marker
-            key={spot.id}
+            key={`spot-${spot.id}`}
             coordinate={{
               latitude: spot.latitude,
               longitude: spot.longitude,
@@ -216,12 +202,22 @@ export const MapScreen: React.FC = () => {
       </MapView>
 
       <TouchableOpacity style={styles.refreshButton} onPress={handleRefresh}>
-        <Text style={styles.refreshText}>🔄 Refresh</Text>
+        <Text style={styles.refreshText}>🔄 Refresh ({spots.length})</Text>
       </TouchableOpacity>
 
       {loading && (
         <View style={styles.loadingOverlay}>
           <ActivityIndicator size="large" color="#007AFF" />
+          <Text style={styles.loadingText}>Loading map...</Text>
+        </View>
+      )}
+
+      {!loading && spots.length === 0 && (
+        <View style={styles.noSpotsOverlay}>
+          <Text style={styles.noSpotsText}>No parking spots found nearby</Text>
+          <TouchableOpacity style={styles.retryButton} onPress={handleRefresh}>
+            <Text style={styles.retryText}>Tap to retry</Text>
+          </TouchableOpacity>
         </View>
       )}
 
@@ -292,8 +288,44 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(255, 255, 255, 0.7)',
+    backgroundColor: 'rgba(255, 255, 255, 0.8)',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 16,
+    color: '#333',
+  },
+  noSpotsOverlay: {
+    position: 'absolute',
+    bottom: 100,
+    left: 20,
+    right: 20,
+    backgroundColor: '#fff',
+    padding: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 5,
+  },
+  noSpotsText: {
+    fontSize: 16,
+    color: '#666',
+    marginBottom: 10,
+  },
+  retryButton: {
+    backgroundColor: '#007AFF',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 5,
+  },
+  retryText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
   },
 });

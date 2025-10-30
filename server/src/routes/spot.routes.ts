@@ -18,10 +18,11 @@ const router = Router();
 /**
  * @route   GET /api/spots
  * @desc    Get all parking spots with optional filters
- * @access  Private
+ * @access  Public
  * @query   lat, lng, radius_km, available, spot_type, limit, offset
  */
-router.get('/', authenticateToken, spotQueryValidation, getSpots);
+// Make the listing endpoint public so clients can discover nearby spots without authentication
+router.get('/', spotQueryValidation, getSpots);
 
 /**
  * @route   GET /api/spots/:id
