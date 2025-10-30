@@ -22,8 +22,8 @@ export const MapScreen: React.FC = () => {
   const [region, setRegion] = useState<Region>({
     latitude: 6.9271,
     longitude: 79.8612,
-    latitudeDelta: 0.5,
-    longitudeDelta: 0.5,
+    latitudeDelta: 0.05,
+    longitudeDelta: 0.05,
   });
   const mapRef = useRef<MapView>(null);
 
@@ -182,10 +182,24 @@ export const MapScreen: React.FC = () => {
         provider={PROVIDER_GOOGLE}
         style={styles.map}
         initialRegion={region}
+        region={region}
         onRegionChangeComplete={handleRegionChangeComplete}
         showsUserLocation
         showsMyLocationButton
+        showsCompass
+        loadingEnabled
       >
+        {/* Test marker at Galle Face */}
+        <Marker
+          coordinate={{
+            latitude: 6.9271,
+            longitude: 79.8470,
+          }}
+          title="Test Marker"
+          description="Testing marker visibility"
+          pinColor="red"
+        />
+        
         {spots.map((spot) => (
           <Marker
             key={spot.id}
@@ -196,6 +210,7 @@ export const MapScreen: React.FC = () => {
             onPress={() => handleMarkerPress(spot)}
             title={spot.title}
             description={`LKR ${spot.price_per_hour}/h`}
+            pinColor={spot.is_available ? 'green' : 'red'}
           />
         ))}
       </MapView>
